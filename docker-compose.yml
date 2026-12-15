@@ -1,10 +1,14 @@
-# Pile de production (app buildée + PostgreSQL + Caddy).
+# Pile de production (app buildée + PostgreSQL + routage Traefik Dokploy).
 #
 #   En développement : `docker compose up` suffit — le fichier
 #   docker-compose.override.yml est fusionné automatiquement (hot reload).
 #
 #   En production, ignorer l'override :
 #     docker compose -f docker-compose.yml up -d --build
+#
+# Le HTTPS (Let's Encrypt) est géré par le Traefik de Dokploy. L'app est
+# simplement jointe au réseau externe `dokploy-network` ; le domaine et le
+# routage vers le port 3000 se configurent dans l'interface Dokploy.
 
 services:
   app:
@@ -24,6 +28,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - default
+      - dokploy
     # Limites : la machine doit rester saine même si l'application déraille.
     deploy:
       resources:
@@ -49,25 +56,11 @@ services:
         limits:
           memory: 384M
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp'
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-      ACME_EMAIL: ${ACME_EMAIL:-}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - app
-
 volumes:
   pgdata:
   media:
-  caddy_data:
-  caddy_config:
+
+networks:
+  dokploy:
+    external: true
+    name: dokploy-network

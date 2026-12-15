@@ -3,7 +3,7 @@
 #   docker compose up        → pile de dev (hot reload)
 #
 # L'application tourne avec `vite dev` (code source monté depuis l'hôte, HMR),
-# PostgreSQL est exposé sur 5434 et Caddy n'est pas démarré.
+# PostgreSQL est exposé sur 5434 et le routage Traefik de Dokploy (prod) est désactivé.
 # Les ports hôtes sont configurables dans .env : DEV_PORT / DEV_APP_URL.
 #
 # ⚠️ En production, ce fichier ne doit pas être pris en compte : utiliser
@@ -32,13 +32,11 @@ services:
     healthcheck:
       disable: true
     deploy: !reset null
+    networks: !reset null
 
   db:
     ports:
       - '5434:5432'
-
-  caddy:
-    profiles: ['production']
 
 volumes:
   node_modules:

@@ -1,0 +1,73 @@
+# Pile de production (app buildée + PostgreSQL + Caddy).
+#
+#   En développement : `docker compose up` suffit — le fichier
+#   docker-compose.override.yml est fusionné automatiquement (hot reload).
+#
+#   En production, ignorer l'override :
+#     docker compose -f docker-compose.yml up -d --build
+
+services:
+  app:
+    build: .
+    image: envolee:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      BODY_SIZE_LIMIT: 15M
+      # Le nom d'hôte de la base est celui du service, pas localhost.
+      DATABASE_URL: postgres://${POSTGRES_USER:-envolee}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis dans .env}@db:5432/${POSTGRES_DB:-envolee}
+    volumes:
+      - media:/app/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+    # Limites : la machine doit rester saine même si l'application déraille.
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-envolee}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:-envolee}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-envolee} -d ${POSTGRES_DB:-envolee}']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:
